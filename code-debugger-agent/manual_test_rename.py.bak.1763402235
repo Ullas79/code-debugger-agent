@@ -1,0 +1,5 @@
+def echo():
+    myecho = 'hello'
+    print(myecho)
+
+echo()
