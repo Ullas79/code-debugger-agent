@@ -85,3 +85,6 @@ dist/
 .Trashes
 ehthumbs.db
 Thumbs.db
+
+# Worktrees
+.worktrees/
