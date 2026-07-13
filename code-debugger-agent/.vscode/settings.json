@@ -1,0 +1,46 @@
+{
+  // Workspace-level editor settings for code-debugger-agent.
+  // These apply to the Python backend at /code-debugger-agent.
+
+  // --- Python ---
+  "python.defaultInterpreterPath": "./venv/Scripts/python.exe",
+  "python.analysis.typeCheckingMode": "basic",
+  "python.analysis.autoImportCompletions": true,
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.formatOnSave": true,
+    "editor.codeActionsOnSave": {
+      "source.fixAll": "explicit",
+      "source.organizeImports": "explicit"
+    }
+  },
+
+  // --- TypeScript (the VS Code extension) ---
+  "[typescript]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnSave": true
+  },
+
+  // --- Files ---
+  "files.trimTrailingWhitespace": true,
+  "files.insertFinalNewline": true,
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/.pytest_cache": true,
+    "**/.mypy_cache": true,
+    "**/.ruff_cache": true,
+    "**/*.bak": true,
+    "**/*.bak.*": true,
+    "**/.venv": true,
+    "**/venv": true
+  },
+
+  // --- Recommended extensions for contributors ---
+  "extensions.recommendations": [
+    "ms-python.python",
+    "ms-python.mypy-type-checker",
+    "charliermarsh.ruff",
+    "esbenp.prettier-vscode",
+    "tamasfe.even-better-toml"
+  ]
+}

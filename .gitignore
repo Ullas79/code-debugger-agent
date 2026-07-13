@@ -88,3 +88,24 @@ Thumbs.db
 
 # Worktrees
 .worktrees/
+
+# Backups created by FileWriterTool / PatchTool
+*.bak
+*.bak.*
+*.tmp
+*.swp
+*.swo
+*~
+
+# Test / coverage artifacts
+.coverage
+.coverage.*
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.mutmut-cache/
+
+# Editor
+.idea/
+*.iml

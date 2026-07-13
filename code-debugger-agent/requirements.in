@@ -1,0 +1,27 @@
+# Top-level dependencies for code-debugger-agent
+# Compile to requirements.txt with: pip-compile requirements.in
+# Audit for CVEs with: pip-audit -r requirements.txt
+
+# --- Web framework ---
+fastapi>=0.110,<1.0
+uvicorn[standard]>=0.27,<1.0
+
+# --- Data validation ---
+pydantic>=2.6,<3.0
+
+# --- LangChain (pinned to the modern 0.3+ API used in main.py) ---
+langchain>=0.3,<1.0
+langchain-core>=0.3,<1.0
+langchain-openai>=0.2,<1.0
+
+# --- Config ---
+python-dotenv>=1.0,<2.0
+
+# --- Observability (opt-in; only imported when OTEL_EXPORTER_OTLP_ENDPOINT is set) ---
+opentelemetry-api>=1.20,<2.0
+opentelemetry-sdk>=1.20,<2.0
+opentelemetry-exporter-otlp>=1.20,<2.0
+opentelemetry-instrumentation-fastapi>=0.40b0,<1.0
+
+# --- Metrics (Prometheus exposition; always on, /metrics endpoint) ---
+prometheus-client>=0.20,<1.0

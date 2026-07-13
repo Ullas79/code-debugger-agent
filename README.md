@@ -1,6 +1,24 @@
 # Code Debugger Agent & AI Coding Assistant
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
+[![VS Code 1.87+](https://img.shields.io/badge/vscode-1.87+-blue.svg)](https://code.visualstudio.com/)
+[![CI](https://github.com/your-username/code-debugger-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/your-username/code-debugger-agent/actions)
+
 An intelligent, full-stack AI Coding Assistant designed to automatically debug Python scripts, understand project context, and provide seamless interaction via a VS Code extension and a powerful Python backend agent.
+
+---
+
+## 📖 Table of Contents
+- [🚀 Features](#-features)
+- [📁 Repository Structure](#-repository-structure)
+- [🛠️ Installation & Setup](#-installation--setup)
+- [🧠 How it Works](#-how-it-works)
+- [🤝 Contributing](#-contributing)
+- [🔒 Security](#-security)
+- [📄 License](#-license)
+
+---
 
 ## 🚀 Features
 
@@ -16,9 +34,13 @@ An intelligent, full-stack AI Coding Assistant designed to automatically debug P
 ## 📁 Repository Structure
 
 ```text
+├── .github/workflows/         # GitHub Actions CI configurations
 ├── ai-coding-assistant/       # The VS Code extension (TypeScript/Node.js)
 ├── code-debugger-agent/       # The Python LangChain agent & FastAPI server
-└── README.md                  # This documentation file
+├── CONTRIBUTING.md            # Guidelines for contributing
+├── LICENSE                    # MIT License
+├── README.md                  # Project-wide documentation
+└── SECURITY.md                # Security reporting policy
 ```
 
 ## 🛠️ Installation & Setup
@@ -67,6 +89,11 @@ The backend utilizes a **LangChain ReAct Agent** with access to a specific suite
 4. **Patches/Edits** the file directly to fix the issue using standard diffing.
 5. Verifies the fix by executing it again.
 
-## 📄 License
+## 🤝 Contributing
+Contributions are welcome! Please read our [CONTRIBUTING.md](CONTRIBUTING.md) for more information on how to get started.
 
-This project is licensed under the MIT License.
+## 🔒 Security
+Please refer to our [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
+
+## 📄 License
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.

@@ -72,67 +72,52 @@ class FakePromptTemplate:
         return template
 
 
-class FakeAgent:
-    """Simple container representing an agent created by create_react_agent."""
+class FakeCompiledStateGraph:
+    """Fake CompiledStateGraph that simulates the new langchain agent API."""
 
-    def __init__(self, llm, tools, prompt):
-        self.llm = llm
+    def __init__(self, model, tools, system_prompt=None):
+        self.model = model
         self.tools = tools
-        self.prompt = prompt
-
-    def __repr__(self):
-        return f"<FakeAgent llm={self.llm!r} tools={len(self.tools) if self.tools is not None else 0}>"
-
-
-class FakeAgentExecutor:
-    """A fake AgentExecutor that simulates the agent by doing a simple text substitution fix."""
-
-    def __init__(
-        self, agent=None, tools=None, verbose=True, handle_parsing_errors=True
-    ):
-        self.agent = agent
-        self.tools = tools or []
-        self.verbose = verbose
-        self.handle_parsing_errors = handle_parsing_errors
+        self.system_prompt = system_prompt
 
     def invoke(self, arguments):
         """
-        Simulate "invoking" the agent.
-        - Parse the file path from 'arguments' (expected either dict {'input': '...'}).
-        - If the file exists, read it and replace 'messege' with 'message'.
-        - Return {'output': <corrected code or 'No changes required'>}
+        Simulate invoking the new agent graph.
+        - Expects {'messages': [HumanMessage, ...]}
+        - Returns {'messages': [AIMessage with corrected code]}
         """
-        input_text = ""
-        if isinstance(arguments, dict):
-            input_text = arguments.get("input", "")
-        elif isinstance(arguments, str):
-            input_text = arguments
-        else:
-            input_text = str(arguments)
+        from typing import List, Dict, Any
 
-        # Try to parse the file path from the prompt
+        messages = arguments.get("messages", [])
+        input_text = ""
+        for msg in messages:
+            if hasattr(msg, 'content'):
+                input_text = msg.content
+                break
+
+        LOGGER.info(f"[FakeCompiledStateGraph] Called invoke with input: {input_text[:100]}")
+
+        # Parse file path from input
         prefix = "Debug the python script at "
         file_path = None
         if prefix in input_text:
             file_path = input_text.split(prefix, 1)[1].strip()
         else:
-            # fallback: find token that ends with ".py"
             parts = input_text.split()
             for pt in parts:
                 if pt.endswith(".py"):
                     file_path = pt
                     break
 
-        LOGGER.info(f"[FakeAgentExecutor] Called invoke on file_path={file_path!r}")
-
         if not file_path:
-            return {"output": "No file path provided in the input"}
+            from langchain_core.messages import AIMessage
+            return {"messages": [AIMessage(content="No file path provided in the input")]}
 
-        # If the path is relative, make sure it's resolvable under the current working dir
         file_path = os.path.abspath(file_path)
 
         if not os.path.exists(file_path):
-            return {"output": f"File not found: {file_path}"}
+            from langchain_core.messages import AIMessage
+            return {"messages": [AIMessage(content=f"File not found: {file_path}")]}
 
         with open(file_path, "r", encoding="utf-8") as fh:
             src = fh.read()
@@ -140,9 +125,18 @@ class FakeAgentExecutor:
         corrected = src.replace("messege", "message")
 
         if corrected == src:
-            return {"output": "No changes required"}
+            from langchain_core.messages import AIMessage
+            return {"messages": [AIMessage(content="No changes required")]}
         else:
-            return {"output": corrected}
+            from langchain_core.messages import AIMessage
+            return {"messages": [AIMessage(content=corrected)]}
+
+
+class FakeCreateAgent:
+    """Fake create_agent function that returns a FakeCompiledStateGraph."""
+
+    def __call__(self, model, tools, system_prompt=None, **kwargs):
+        return FakeCompiledStateGraph(model, tools, system_prompt)
 
 
 # ---------------------------------------------------------------------
@@ -221,21 +215,15 @@ def inject_fake_langchain_and_pydantic():
         sys.modules["langchain"].tools = tools_mod
         LOGGER.info("Injected fake 'langchain.tools' module")
 
-    # langchain.agents
+    # langchain.agents - new API uses create_agent
     if "langchain.agents" not in sys.modules:
         agents_mod = types.ModuleType("langchain.agents")
-        # Provide the fake AgentExecutor class and create_react_agent function
-        agents_mod.AgentExecutor = FakeAgentExecutor
-
-        def create_react_agent(llm, tools, prompt):
-            # Return a fake agent that holds arguments for inspection
-            return FakeAgent(llm, tools, prompt)
-
-        agents_mod.create_react_agent = create_react_agent
+        # Provide the new create_agent function
+        agents_mod.create_agent = FakeCreateAgent()
         sys.modules["langchain.agents"] = agents_mod
         sys.modules["langchain"].agents = agents_mod
         LOGGER.info(
-            "Injected fake 'langchain.agents' module with AgentExecutor + create_react_agent"
+            "Injected fake 'langchain.agents' module with create_agent"
         )
 
     # langchain_openai
@@ -255,6 +243,29 @@ def inject_fake_langchain_and_pydantic():
         sys.modules["langchain_core.prompts"] = prompts_mod
         sys.modules["langchain_core"].prompts = prompts_mod
         LOGGER.info("Injected fake 'langchain_core.prompts' module with PromptTemplate")
+
+    # langchain_core.messages - needed for HumanMessage, AIMessage
+    if "langchain_core.messages" not in sys.modules:
+        messages_mod = types.ModuleType("langchain_core.messages")
+
+        class BaseMessage:
+            def __init__(self, content):
+                self.content = content
+
+        class HumanMessage(BaseMessage):
+            def __init__(self, content):
+                super().__init__(content)
+
+        class AIMessage(BaseMessage):
+            def __init__(self, content):
+                super().__init__(content)
+
+        messages_mod.BaseMessage = BaseMessage
+        messages_mod.HumanMessage = HumanMessage
+        messages_mod.AIMessage = AIMessage
+        sys.modules["langchain_core.messages"] = messages_mod
+        sys.modules["langchain_core"].messages = messages_mod
+        LOGGER.info("Injected fake 'langchain_core.messages' module with HumanMessage, AIMessage")
 
     # fastapi (minimal fake injection to avoid importing real FastAPI/Pydantic dependencies)
     if "fastapi" not in sys.modules:
@@ -349,13 +360,13 @@ def run_manual_tests():
 
     # Test A: Creating the debugging agent
     try:
-        # create_debugging_agent returns an AgentExecutor (FakeAgentExecutor with our injection)
+        # create_debugging_agent returns a CompiledStateGraph (FakeCompiledStateGraph with our injection)
         fake_agent_executor = main.create_debugging_agent(str(buggy_script_file))
-        if isinstance(fake_agent_executor, FakeAgentExecutor):
-            print("PASS: create_debugging_agent returned a FakeAgentExecutor instance")
+        if isinstance(fake_agent_executor, FakeCompiledStateGraph):
+            print("PASS: create_debugging_agent returned a FakeCompiledStateGraph instance")
         else:
             print(
-                "FAIL: create_debugging_agent did not return a FakeAgentExecutor (got: %r)"
+                "FAIL: create_debugging_agent did not return a FakeCompiledStateGraph (got: %r)"
                 % type(fake_agent_executor)
             )
     except Exception as e:
@@ -371,19 +382,24 @@ def run_manual_tests():
         tmp_file_path = tmp.name
 
     try:
-        # Invoke using the FakeAgentExecutor
-        invoke_input = {"input": f"Debug the python script at {tmp_file_path}"}
+        # Invoke using the FakeCompiledStateGraph (new API expects messages)
+        from langchain_core.messages import HumanMessage
+        invoke_input = {"messages": [HumanMessage(content=f"Debug the python script at {tmp_file_path}")]}
         invoke_result = fake_agent_executor.invoke(invoke_input)
         print(f"Agent invoke returned: {invoke_result!r}")
 
-        if isinstance(invoke_result, dict) and "output" in invoke_result:
-            output_text = invoke_result["output"]
-            if "message" in output_text and "messege" not in output_text:
-                print("PASS: FakeAgentExecutor 'fixed' the typo as expected.")
-            elif output_text == "No changes required":
-                print("INFO: FakeAgentExecutor reported no changes required.")
+        if isinstance(invoke_result, dict) and "messages" in invoke_result:
+            messages = invoke_result["messages"]
+            if messages and hasattr(messages[-1], 'content'):
+                output_text = messages[-1].content
+                if "message" in output_text and "messege" not in output_text:
+                    print("PASS: FakeCompiledStateGraph 'fixed' the typo as expected.")
+                elif output_text == "No changes required":
+                    print("INFO: FakeCompiledStateGraph reported no changes required.")
+                else:
+                    print("WARN: Unexpected agent output:", output_text)
             else:
-                print("WARN: Unexpected agent output:", output_text)
+                print("FAIL: Agent invoke returned unexpected messages format:", messages)
         else:
             print("FAIL: Agent invoke returned unexpected shape:", invoke_result)
     except Exception as e:
@@ -412,7 +428,13 @@ def run_manual_tests():
         server_result = asyncio.run(server.debug_code_endpoint(req))
         print("Server endpoint returned:", server_result)
 
-        expected_output = invoke_result.get("output", None)
+        # Extract expected output from invoke_result (new format)
+        expected_output = None
+        if isinstance(invoke_result, dict) and "messages" in invoke_result:
+            messages = invoke_result["messages"]
+            if messages and hasattr(messages[-1], 'content'):
+                expected_output = messages[-1].content
+
         actual_output = server_result.get("corrected_code", None)
 
         if expected_output == actual_output:
